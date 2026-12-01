@@ -25,6 +25,10 @@
 </script>
 
 <div class="space-y-4">
+  <p class="text-xs text-faint">
+    Dimmed inputs are not wired into the emulator yet: no firmware pin or ADC channel is mapped to them, so changing them does nothing.
+    Pins and meanings: <a href="https://ms43-wiki.emdzej.pl" target="_blank" rel="noopener noreferrer" class="underline hover:text-foreground">MS43 wiki</a>.
+  </p>
   {#each groups as g (g.name)}
     <section>
       <h3 class="mb-1 text-xs uppercase tracking-wider text-faint">{g.name}</h3>
