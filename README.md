@@ -40,3 +40,7 @@ change with a virtual-time stamp), `kline` (hex bytes from the ECU), `error`, `a
 Ignition coils appear as `ign_1`..`ign_6` (1 = dwell, falling edge = spark); raw port pins as `pin.P2.6`
 etc. Drive `engine_rpm` (and `cam_phase_deg`, default 258) to turn the engine; `inj_1`..`inj_6` are the injectors (1 = open, active low on `P2.0`..`P2.5`, firing order 1-5-3-6-2-4). Sensor values are filtered by the firmware, so allow a few
 seconds for a changed temperature to settle.
+
+## License
+
+MIT, see [LICENSE](LICENSE). No firmware is included or licensed by this project.
