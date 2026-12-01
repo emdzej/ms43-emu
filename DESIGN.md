@@ -252,9 +252,11 @@ The emulator had no PWM at all, so the task never ran: `E17A` stayed 1, `8474` s
 
 Regression tests: `firmware.test.ts` ("opens the six injectors in firing order"), `pwm.test.ts`; the no-patch test now also asserts that no injector pin moves.
 
-**Faults:** with the PWM fix the DS2 fault memory (`FS_LESEN`, `12 05 04 00`) is empty after a start (faults 83/100/244 were consequences of the stalled start machine). **verified**
+**Faults (corrected):** an earlier note here claimed the fault memory was empty after the PWM fix. That was a misreading of the `FS_LESEN` header (`12 05 04 00`), whose first data byte is the *number* of stored faults, not a status. Reading the entries (`12 05 04 01`, 10 bytes each, first byte = code) after a start shows **100** (control unit), **83** (crank signal), **244** (segment time) and **115** (TPS adaption, needs a throttle learn). Driving ADC channel 4 to 0 V adds 146/147 (pot supply) and 197 (ambient pressure), so that channel feeds those checks and is left at its neutral default. Open: why 100/83/244 persist although sync is valid.
 
 **PWM outputs (done):** the module publishes the duty of each channel as `pwm_0..3` (PW/(PP+1), pins P7.0-3). Channel 3 (PP 4799, 5 kHz) is the idle-speed actuator, published as `idle_valve` **inferred**: its duty follows engine speed in closed loop (32 % cranking, 11 % at 800 rpm warm, 7 % at 1400 rpm). Channels 0 and 1 (PP 1874, 12.8 kHz) hold a fixed 12 % (PW 227): function unknown. Channel 2 is the 2.5 ms tick, not an output.
+
+**Switch inputs (partly mapped):** flipping each candidate input and reading `STATUS_DIGITAL` (`12 05 0B 04`) back shows brake light switch = `P3.1` (byte 0 bit 3), brake light test switch = `P3.5` (bit 2). **verified** by firmware readback (`firmware.test.ts`). ADC channel 4 at 5 V also sets bit 4 (`STAT_S_KUP`) but it feeds the pot-supply and ambient-pressure checks, so it is not simply the clutch switch. Not found yet: clutch, A/C request (`STAT_S_AC`) and compressor (`STAT_S_KO`); none of the scanned port pins (P3/P4/P6/P7/P8) or ADC channels 5, 9, 15 moves them, so they probably arrive over CAN or another pin. `P8.6` moves `STAT_R_EKP` (fuel pump relay feedback).
 
 **Next steps:** (a) done; (b) done; (c) ADC channel hw4 and the VANOS exhaust-cam inputs (CC19/22/28/30); (d) injection pulse-width calibration check against the fuel map (`ti`).
 

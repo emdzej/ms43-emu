@@ -53,6 +53,26 @@ describe.skipIf(!image)("stock 430069 firmware on the emulated ECU", () => {
     expect(b[25]! * 0.10156).toBeCloseTo(13.8, 0); // VB_IGK
   }, 90_000);
 
+  it("reads the brake and brake-test switches back through STATUS_DIGITAL", () => {
+    const status = (m: Machine) => {
+      const rx: number[] = [];
+      const off = m.hub.onBytes("kline_tx", (d) => rx.push(...d));
+      const f = [0x12, 0x05, 0x0b, 0x04]; f.push(f.reduce((a, b) => a ^ b, 0));
+      m.hub.sendBytes("kline_rx", Uint8Array.from(f));
+      m.runFor(500_000);
+      void off;
+      return rx[3]!; // first data byte: 0x08 BLS, 0x04 BLTS
+    };
+    const m = new Machine(image!);
+    bindInputs(m);
+    m.hub.set("terminal15", 1, "ext");
+    m.runFor(2_500_000);
+    expect(status(m) & 0x1c).toBe(0);
+    m.hub.set("brake_switch", 1, "ext"); m.hub.set("brake_test_switch", 1, "ext");
+    m.runFor(300_000);
+    expect(status(m) & 0x1c).toBe(0x0c);
+  }, 120_000);
+
   it("reads raw ADC channels back through the firmware (hardware channel map)", () => {
     const { m, ds2 } = boot();
     // logical channel -> hardware channel, established by the perturbation experiment
@@ -136,14 +156,19 @@ describe.skipIf(!image)("running engine (immobiliser-bypass patch applied)", () 
     expect(m.bus.read8(0xfb9a)).toBe(0); // no injection inhibit cause left
   }, 120_000);
 
-  it("reports an empty fault memory once running (FS_LESEN 12 05 04 00)", () => {
+  it("has no input-model faults (pot supply, ambient pressure) once running (FS_LESEN 12 05 04 01)", () => {
     const { m } = run(800);
     const rx: number[] = [];
     m.hub.onBytes("kline_tx", (d) => rx.push(...d));
-    const f = [0x12, 0x05, 0x04, 0x00]; f.push(f.reduce((a, b) => a ^ b, 0));
+    const f = [0x12, 0x05, 0x04, 0x01]; f.push(f.reduce((a, b) => a ^ b, 0));
     m.hub.sendBytes("kline_rx", Uint8Array.from(f));
-    m.runFor(600_000);
-    expect(rx.slice(0, 5)).toEqual([0x12, 0x09, 0xa0, 0x04, 0x00]); // positive answer, no fault entries
+    m.runFor(900_000);
+    expect(rx[2]).toBe(0xa0);
+    const n = rx[3]!;
+    const codes = Array.from({ length: n }, (_, i) => rx[4 + i * 10]!);
+    // entries are 10 bytes each, first byte = fault code. Open (see DESIGN.md): 100 control unit,
+    // 83 crank signal, 244 segment time, 115 TPS adaption (needs a throttle learn).
+    for (const bad of [146, 147, 197]) expect(codes).not.toContain(bad);
   }, 120_000);
 
   it("keeps all coils silent without the patch (immobiliser blocks the engine)", () => {

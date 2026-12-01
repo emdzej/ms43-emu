@@ -80,6 +80,7 @@ export function bindInputs(m: Machine, opts: InputOptions = {}): void {
   for (const id of [
     "battery_v", "terminal15", "coolant_temp_c", "intake_temp_c", "airflow_kgh", "throttle_pct",
     "pedal_pct", "lambda_pre_b1_v", "lambda_pre_b2_v", "lambda_post_b1_v", "lambda_post_b2_v",
+    "brake_switch", "brake_test_switch",
   ]) bind(id);
 
   const src = m.adc.sources;
@@ -113,5 +114,11 @@ export function bindInputs(m: Machine, opts: InputOptions = {}): void {
       default: return 2.5;
     }
   };
+  // Switches, found by flipping each input and reading STATUS_DIGITAL (12 05 0B 04) back [verified]:
+  // brake light switch P3.1 (byte 0 bit 3), brake light test switch P3.5 (bit 2), both active high.
+  // ADC channel 4 is NOT the clutch switch: driving it to 0 V raises faults 146/147 (pot supply) and 197
+  // (ambient pressure), so it stays at its neutral 2.5 V default until its meaning is known.
+  m.ports.setPinSource("P3", 1, () => h.get("brake_switch"));
+  m.ports.setPinSource("P3", 5, () => h.get("brake_test_switch"));
   for (const k of [4, 5, 9, 15]) src[k] ??= () => 2.5;
 }
