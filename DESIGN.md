@@ -254,10 +254,12 @@ Regression tests: `firmware.test.ts` ("opens the six injectors in firing order")
 
 **Faults:** with the PWM fix the DS2 fault memory (`FS_LESEN`, `12 05 04 00`) is empty after a start (faults 83/100/244 were consequences of the stalled start machine). **verified**
 
-**Next steps:** (a) done; (b) model PWM outputs (P7.0-P7.3 = idle valve / throttle drivers, `PW` compare edge-aligned) so the actuators show up as outputs; (c) ADC channel hw4 and the VANOS exhaust-cam inputs (CC19/22/28/30); (d) injection pulse-width calibration check against the fuel map (`ti`).
+**PWM outputs (done):** the module publishes the duty of each channel as `pwm_0..3` (PW/(PP+1), pins P7.0-3). Channel 3 (PP 4799, 5 kHz) is the idle-speed actuator, published as `idle_valve` **inferred**: its duty follows engine speed in closed loop (32 % cranking, 11 % at 800 rpm warm, 7 % at 1400 rpm). Channels 0 and 1 (PP 1874, 12.8 kHz) hold a fixed 12 % (PW 227): function unknown. Channel 2 is the 2.5 ms tick, not an output.
+
+**Next steps:** (a) done; (b) done; (c) ADC channel hw4 and the VANOS exhaust-cam inputs (CC19/22/28/30); (d) injection pulse-width calibration check against the fuel map (`ti`).
 
 ### Decoder learnings
 Arithmetic `+2/+4/+6` = reg,mem / mem,reg / reg,#imm; `MOVBZ/MOVBS Rw,Rb` byte source is the high nibble; `BFLDL` = mask,data but `BFLDH` = data,mask; relative branches wrap inside the 64 KB code segment; `IDLE/PWRDN/SRVWDT/DISWDT/EINIT/SRST` end in the complement byte. c166dis's names ignore `EXTR`, so `CC7IC` there is `XP0IC` after `EXTR`.
 
 ### Not modelled yet
-PWM outputs (the counters run and interrupt, pins P7.0-3 are not driven), CAN, the flash command state machine, lambda/knock paths, EWS, throttle/pedal pot calibration (placeholders in `inputs.ts`), wait states (cycle counts are one state per 2 bytes), misaligned-access traps. Flag details marked "approx" in `cpu.ts` have no independent reference.
+PWM pin waveforms (only the duty is published), CAN, the flash command state machine, lambda/knock paths, EWS, throttle/pedal pot calibration (placeholders in `inputs.ts`), wait states (cycle counts are one state per 2 bytes), misaligned-access traps. Flag details marked "approx" in `cpu.ts` have no independent reference.

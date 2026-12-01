@@ -51,7 +51,8 @@ export function defineMs43Signals(hub: SignalHub): void {
   O("fan_pwm", "pwm", "E-fan duty %");
   O("vanos_in", "pwm", "VANOS intake solenoid duty %");
   O("vanos_ex", "pwm", "VANOS exhaust solenoid duty %");
-  O("idle_valve", "pwm", "Idle air actuator duty %");
+  O("idle_valve", "pwm", "Idle air actuator duty % (PWM channel 3, P7.3) [inferred from its speed response]");
+  for (let n = 0; n < 4; n++) O(`pwm_${n}`, "pwm", `PWM module channel ${n} duty % (pin P7.${n})`);
   O("lambda_heater_pre_b1", "pwm", "O2 heater duty %, before cat bank 1");
   O("lambda_heater_pre_b2", "pwm", "O2 heater duty %, before cat bank 2");
   O("purge_valve", "pwm", "Canister purge valve duty %");

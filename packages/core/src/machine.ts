@@ -67,7 +67,7 @@ export class Machine {
     this.engine = new EngineGenerator(this.hub, this.capcom, this.ports, this.timers, this.fcpuHz);
     this.bus.tickers.push(this.engine);
     this.adc = new Adc(this.bus, this.irq);
-    this.pwm = new Pwm(this.bus, this.irq);
+    this.pwm = new Pwm(this.bus, this.irq, this.hub);
     this.wdt = new Watchdog(this.bus);
     this.wdt.onReset = () => this.warmReset();
     this.cpu.onWdt = (op) => {
