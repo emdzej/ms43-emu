@@ -1,0 +1,17 @@
+{
+  "name": "@ms43-emu/cli",
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "start": "node --import tsx src/main.ts",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "echo no tests"
+  },
+  "dependencies": {
+    "@ms43-emu/core": "workspace:*",
+    "@ms43-emu/ws-server": "workspace:*"
+  },
+  "devDependencies": {
+    "tsx": "^4.19.0"
+  }
+}
