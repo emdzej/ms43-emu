@@ -11,16 +11,16 @@ permissions:
   pages: write
   id-token: write
 
+# Never cancel a deploy mid-flight: that leaves Pages half-published.
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
-  deploy:
+  # Build and deploy are separate jobs on purpose. With both in one job, deploy-pages
+  # sometimes ran before GitHub listed the just-uploaded artifact ("Found 0 artifact(s)").
+  build:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -38,5 +38,13 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: packages/web/dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v4
