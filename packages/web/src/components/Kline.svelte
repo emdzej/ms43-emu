@@ -27,7 +27,7 @@
       <button class="rounded bg-elevated px-2 py-1 text-xs hover:text-accent" onclick={() => { text = frame; send(frame); }}>{label}</button>
     {/each}
     <input bind:value={text} onkeydown={(e) => e.key === 'Enter' && send()} class="min-w-0 grow rounded border border-divider bg-surface px-2 py-1" spellcheck="false" aria-label="DS2 frame without checksum" />
-    <button class="rounded bg-accent px-3 py-1 font-semibold text-black" onclick={() => send()}>Send</button>
+    <button class="rounded bg-accent px-3 py-1 font-semibold text-on-accent" onclick={() => send()}>Send</button>
   </div>
   <p class="text-xs text-faint">DS2 frame without the checksum (XOR is appended). The K-line echo comes back first.</p>
   {#if err}<p class="text-xs text-m-red">{err}</p>{/if}

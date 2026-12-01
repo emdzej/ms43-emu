@@ -7,11 +7,11 @@
 
 <div class="space-y-3">
   <div class="flex flex-wrap gap-x-6 gap-y-2 text-sm">
-    {#each [['inj', 'Injectors', 'bg-accent'], ['ign', 'Coils', 'bg-amber-400']] as const as [p, label, on] (p)}
+    {#each [['inj', 'Injectors', 'bg-accent'], ['ign', 'Coils', 'bg-ign']] as const as [p, label, on] (p)}
       <div class="flex items-center gap-2">
         <span class="w-24 text-muted">{label}</span>
         {#each [1, 2, 3, 4, 5, 6] as c (c)}
-          <span class="flex h-6 w-6 items-center justify-center rounded border border-rule text-xs {lit(`${p}_${c}`) ? on + ' text-black' : 'bg-elevated text-faint'}">{c}</span>
+          <span class="flex h-6 w-6 items-center justify-center rounded border border-rule text-xs {lit(`${p}_${c}`) ? on + ' text-on-accent' : 'bg-elevated text-faint'}">{c}</span>
         {/each}
       </div>
     {/each}

@@ -4,6 +4,7 @@
   import Outputs from './components/Outputs.svelte';
   import Scope from './components/Scope.svelte';
   import Kline from './components/Kline.svelte';
+  import { theme } from './lib/theme.svelte';
 
   let patch = $state(false);
   let dragging = $state(false);
@@ -32,6 +33,9 @@
       </svg>
     </a>
     <span class="grow"></span>
+    <button class="rounded px-2 py-1 text-xs text-faint transition hover:text-foreground" onclick={() => theme.cycle()} title="Theme: {theme.choice} (click to change)" aria-label="Theme: {theme.choice}">
+      {theme.choice === 'system' ? '◐ auto' : theme.choice === 'light' ? '☀ light' : '☾ dark'}
+    </button>
     {#if emu.phase === 'on'}
       <span class="text-sm text-muted">{emu.fileName}{emu.patchApplied ? ' · patched in memory' : ''}</span>
       <button class="rounded px-3 py-1 text-sm text-muted hover:text-foreground" onclick={() => emu.stop()}>Close image</button>
@@ -68,7 +72,7 @@
     </section>
   {:else}
     <div class="mb-4 flex flex-wrap items-center gap-3 rounded border border-divider bg-surface px-3 py-2 text-sm">
-      <button class="rounded bg-accent px-3 py-1 font-semibold text-black" onclick={() => emu.start()} title="Crank at 250 rpm for 1.5 s, then idle at 800 rpm">Start engine</button>
+      <button class="rounded bg-accent px-3 py-1 font-semibold text-on-accent" onclick={() => emu.start()} title="Crank at 250 rpm for 1.5 s, then idle at 800 rpm">Start engine</button>
       <button class="rounded bg-elevated px-3 py-1 hover:text-accent" onclick={() => { emu.set('engine_rpm', 0); }}>Stop</button>
       <button class="rounded bg-elevated px-3 py-1 hover:text-accent" onclick={() => emu.pause(!emu.paused)}>{emu.paused ? 'Resume' : 'Pause'}</button>
       <button class="rounded bg-elevated px-3 py-1 hover:text-accent" onclick={() => emu.reset()} title="Power-on reset of the ECU">Reset ECU</button>

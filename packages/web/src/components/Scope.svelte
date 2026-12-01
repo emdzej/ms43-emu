@@ -1,9 +1,10 @@
 <script lang="ts">
   import { emu, SCOPE_US } from '../lib/emu.svelte';
+  import { theme } from '../lib/theme.svelte';
 
   /** Rows, top to bottom: injectors then coils, in cylinder order. */
-  const ROWS = [1, 2, 3, 4, 5, 6].flatMap((c) => [{ id: `inj_${c}`, label: `INJ ${c}`, color: '#38bdf8' }]).concat(
-    [1, 2, 3, 4, 5, 6].map((c) => ({ id: `ign_${c}`, label: `IGN ${c}`, color: '#f59e0b' })),
+  const ROWS = [1, 2, 3, 4, 5, 6].flatMap((c) => [{ id: `inj_${c}`, label: `INJ ${c}`, color: 'accent' }]).concat(
+    [1, 2, 3, 4, 5, 6].map((c) => ({ id: `ign_${c}`, label: `IGN ${c}`, color: 'ign' })),
   );
   const ROW_H = 18;
   const LEFT = 52;
@@ -14,6 +15,7 @@
 
   $effect(() => {
     const end = emu.vt;
+    void theme.dark; // redraw with the new palette on a theme change
     const c = canvas;
     if (!c) return;
     const ctx = c.getContext('2d')!;
@@ -26,6 +28,8 @@
     const style = getComputedStyle(c);
     const grid = `rgb(${style.getPropertyValue('--theme-border-subtle')})`;
     const text = `rgb(${style.getPropertyValue('--theme-text-muted')})`;
+    const rgb = (v: string) => `rgb(${style.getPropertyValue(v)})`;
+    const colors: Record<string, string> = { accent: rgb('--accent'), ign: rgb('--ign') };
     ctx.font = '10px ui-monospace, monospace';
     ctx.lineWidth = 1;
     // 50 ms grid
@@ -46,7 +50,7 @@
       const ev = byId.get(r.id) ?? [];
       let level = 0;
       for (const e of ev) if (e.t < start) level = e.v;
-      ctx.strokeStyle = r.color; ctx.lineWidth = 1.5; ctx.beginPath();
+      ctx.strokeStyle = colors[r.color]!; ctx.lineWidth = 1.5; ctx.beginPath();
       let cx = LEFT;
       ctx.moveTo(cx, level ? y1 : y0);
       for (const e of ev) {

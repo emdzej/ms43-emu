@@ -3,3 +3,16 @@
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
+
+@layer base {
+  :root {
+    --accent: 2 132 199; /* sky-600 */
+    --accent-fg: 255 255 255;
+    --ign: 217 119 6; /* amber-600 */
+  }
+  .dark {
+    --accent: 56 189 248; /* sky-400 */
+    --accent-fg: 0 0 0;
+    --ign: 245 158 11; /* amber-500 */
+  }
+}
