@@ -3,7 +3,7 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [main]
-    paths: ["site/**", "packages/**", "package.json", "pnpm-lock.yaml", ".github/workflows/pages.yml"]
+    paths: ["packages/**", "package.json", "pnpm-lock.yaml", ".github/workflows/pages.yml"]
   workflow_dispatch:
 
 permissions:
@@ -32,12 +32,11 @@ jobs:
       # Firmware images are never in the repo, so only firmware-independent tests run here.
       - run: pnpm build
       - run: pnpm test
-      # Static site: today a status page in site/; the browser UI build output will be copied
-      # into site/ here once it exists.
-      - run: echo "ms43-emu.emdzej.pl" > site/CNAME
+      # GitHub Pages needs the CNAME at the site root to bind the custom domain.
+      - run: echo "ms43-emu.emdzej.pl" > packages/web/dist/CNAME
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: site
+          path: packages/web/dist
       - id: deployment
         uses: actions/deploy-pages@v4

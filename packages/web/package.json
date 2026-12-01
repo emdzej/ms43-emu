@@ -1,0 +1,29 @@
+{
+  "name": "@ms43-emu/web",
+  "version": "0.1.0",
+  "description": "Browser app for ms43-emu: run an MS43 firmware image on the emulated C167 with simulated sensors and observable outputs. Runs fully local; the image never leaves the browser.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "svelte-check --tsconfig ./tsconfig.json",
+    "test": "echo no tests"
+  },
+  "dependencies": {
+    "@emdzej/bimmerz-theme": "^0.3.0",
+    "@ms43-emu/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^4.0.0",
+    "@tsconfig/svelte": "^5.0.4",
+    "autoprefixer": "^10.4.20",
+    "postcss": "^8.4.49",
+    "svelte": "5.55.7",
+    "svelte-check": "4.4.8",
+    "tailwindcss": "^3.4.15",
+    "typescript": "^5.7.0",
+    "vite": "^5.4.0"
+  }
+}

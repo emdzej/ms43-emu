@@ -1,0 +1,78 @@
+import type { SignalDef } from '@ms43-emu/core';
+import type { FromWorker, OutEvent, ToWorker } from './protocol';
+import EmuWorker from './worker?worker';
+
+/** Virtual time kept for the scope, in µs. */
+export const SCOPE_US = 400_000;
+
+class Emu {
+  phase = $state<'off' | 'loading' | 'on'>('off');
+  fileName = $state('');
+  patchApplied = $state<string | null>(null);
+  error = $state<string | null>(null);
+  defs = $state.raw<SignalDef[]>([]);
+  snap = $state.raw<Record<string, number>>({});
+  vt = $state(0);
+  ratio = $state(1);
+  paused = $state(false);
+  /** Inputs the user has taken over from the plant model. */
+  overridden = $state<Record<string, boolean>>({});
+  klineLog = $state<{ dir: 'tx' | 'rx'; hex: string }[]>([]);
+  /** Output edges of the last SCOPE_US of virtual time (not reactive; the scope redraws on `vt`). */
+  events: OutEvent[] = [];
+  private worker: Worker | null = null;
+
+  private send(m: ToWorker) { this.worker?.postMessage(m); }
+
+  load(file: File, buf: ArrayBuffer, patch: boolean) {
+    this.stop();
+    this.error = null;
+    this.phase = 'loading';
+    this.fileName = file.name;
+    const w = (this.worker = new EmuWorker());
+    w.onmessage = (ev: MessageEvent<FromWorker>) => {
+      const m = ev.data;
+      if (m.t === 'ready') { this.defs = m.defs; this.patchApplied = m.patchApplied; this.phase = 'on'; }
+      else if (m.t === 'frame') {
+        this.snap = m.snap; this.vt = m.vt; this.ratio = m.ratio;
+        if (m.events.length) this.events = [...this.events, ...m.events];
+        const cut = m.vt - SCOPE_US * 1.5;
+        if (this.events.length > 0 && this.events[0]!.t < cut) this.events = this.events.filter((e) => e.t >= cut);
+      } else if (m.t === 'kline') this.rx(m.data);
+      else if (m.t === 'error') { this.error = m.message; if (this.phase === 'loading') this.phase = 'off'; }
+    };
+    w.onerror = (e) => { this.error = e.message || 'worker failed'; this.phase = 'off'; };
+    this.send({ t: 'load', image: buf, patch });
+  }
+
+  private lastRx = 0;
+  /** The ECU answers byte by byte: bytes within 60 ms of each other form one line. */
+  private rx(d: Uint8Array) {
+    const now = performance.now();
+    const last = this.klineLog[this.klineLog.length - 1];
+    if (last?.dir === 'rx' && now - this.lastRx < 60) this.klineLog = [...this.klineLog.slice(0, -1), { dir: 'rx', hex: `${last.hex} ${hex(d)}` }];
+    else this.klineLog = [...this.klineLog.slice(-200), { dir: 'rx', hex: hex(d) }];
+    this.lastRx = now;
+  }
+
+  stop() {
+    this.worker?.terminate();
+    this.worker = null;
+    this.phase = 'off';
+    this.snap = {}; this.vt = 0; this.events = []; this.overridden = {}; this.klineLog = []; this.paused = false;
+  }
+
+  set(id: string, value: number) { this.overridden[id] = true; this.send({ t: 'set', id, value }); }
+  release(id: string) { delete this.overridden[id]; this.send({ t: 'release', id }); }
+  start() { this.overridden['engine_rpm'] = true; this.send({ t: 'start' }); }
+  reset() { this.events = []; this.send({ t: 'reset' }); }
+  pause(p: boolean) { this.paused = p; this.send({ t: 'pause', paused: p }); }
+  speed(s: number) { this.send({ t: 'speed', speed: s }); }
+  kline(bytes: number[]) {
+    this.klineLog = [...this.klineLog.slice(-200), { dir: 'tx', hex: hex(Uint8Array.from(bytes)) }];
+    this.send({ t: 'kline', data: Uint8Array.from(bytes) });
+  }
+}
+
+export const hex = (d: Uint8Array) => Array.from(d, (b) => b.toString(16).padStart(2, '0')).join(' ');
+export const emu = new Emu();
