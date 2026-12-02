@@ -76,6 +76,9 @@ export class EngineGenerator {
       const c = this.crankLevel(ang);
       if (c !== this.lastCrank) {
         this.lastCrank = c;
+        const te = this.hub.now() - ((to - a) / (this.hub.get("engine_rpm") * 6)) * 1e6; // edge time, tick ends "now"
+        this.hub.emit("crank_signal", c, te);
+        if (c) this.hub.emit("crank_angle_deg", ang, te);
         this.ports.setInput("P2", this.crankChannel, c);
         for (const ch of this.crankMirrors) this.ports.setInput("P2", ch, c);
         this.capcom.input(this.crankChannel, c);
@@ -86,6 +89,7 @@ export class EngineGenerator {
       const m = this.camLevel(ang);
       if (m !== this.lastCam) {
         this.lastCam = m;
+        this.hub.emit("cam_signal", m, this.hub.now() - ((to - a) / (this.hub.get("engine_rpm") * 6)) * 1e6);
         this.ports.setInput("P2", this.camChannel, m);
         this.ports.setInput("P3", 2, m); // CAPIN (GPT2 T5 capture) carries the cam signal as well
         this.capcom.input(this.camChannel, m);

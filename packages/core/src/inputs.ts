@@ -66,14 +66,19 @@ export interface InputOptions {
 }
 
 /** Wire the hub's input signals into the machine's ADC sources. Returns an unbind function. */
-export function bindInputs(m: Machine, opts: InputOptions = {}): void {
+export function bindInputs(m: Machine, opts: InputOptions = {}): { reload(): void } {
   const L = opts.layout ?? LAYOUT_430069;
   const img = m.image.data;
-  const coolant = readCurve(img, L.coolant);
-  const intake = readCurve(img, L.intake);
-  const oil = readCurve(img, L.oil);
+  let coolant: [number, number][] = [], intake: [number, number][] = [], oil: [number, number][] = [];
   const maf: number[] = [];
-  for (let i = 0; i < 256; i++) maf.push((img[L.mafAddr + 2 * i]! | (img[L.mafAddr + 2 * i + 1]! << 8)) * 0.015625);
+  /** Re-read the sensor curves from the image (call after the calibration changed at runtime). */
+  const reload = () => {
+    coolant = readCurve(img, L.coolant);
+    intake = readCurve(img, L.intake);
+    oil = readCurve(img, L.oil);
+    for (let i = 0; i < 256; i++) maf[i] = (img[L.mafAddr + 2 * i]! | (img[L.mafAddr + 2 * i + 1]! << 8)) * 0.015625;
+  };
+  reload();
 
   const h = m.hub;
   const bind = (id: string) => h.bind(id);
@@ -121,4 +126,5 @@ export function bindInputs(m: Machine, opts: InputOptions = {}): void {
   m.ports.setPinSource("P3", 1, () => h.get("brake_switch"));
   m.ports.setPinSource("P3", 5, () => h.get("brake_test_switch"));
   for (const k of [4, 5, 9, 15]) src[k] ??= () => 2.5;
+  return { reload };
 }

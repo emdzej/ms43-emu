@@ -210,3 +210,33 @@ describe("patches", () => {
     expect(() => applyPatch(new Uint8Array(0x80000).fill(0xff), PATCH_IMMOBILIZER_BYPASS_430069)).toThrow(/base mismatch/);
   });
 });
+
+describe("calibration swap", () => {
+  it("replaces only the calibration region, from a 64 KB dump or a full image", () => {
+    const base = new Ms43Image(new Uint8Array(0x80000).fill(0xaa));
+    const cal = new Uint8Array(0x10000).fill(0x55);
+    base.loadCalibration(cal);
+    expect(base.data[0x6ffff]).toBe(0xaa);
+    expect(base.data[0x70000]).toBe(0x55);
+    expect(base.data[0x7ffff]).toBe(0x55);
+    const full = new Uint8Array(0x80000).fill(0x11);
+    base.loadCalibration(full);
+    expect(base.data[0x6ffff]).toBe(0xaa);
+    expect(base.data[0x70000]).toBe(0x11);
+    expect(() => base.loadCalibration(new Uint8Array(100))).toThrow();
+  });
+});
+
+describe.skipIf(!image)("sensor observation signals", () => {
+  it("publishes crank edges, cam edges and rotation while the engine turns", () => {
+    const { m } = boot();
+    const edges: Record<string, number> = { crank_signal: 0, cam_signal: 0, crank_angle_deg: 0 };
+    m.hub.onChange((e) => { if (e.id in edges) edges[e.id]!++; });
+    m.hub.set("engine_rpm", 1000, "ext");
+    m.runFor(200_000); // 200 ms = 3.33 revolutions
+    expect(edges.crank_signal).toBeGreaterThan(300); // 58 teeth x 2 edges x 3.3 revs
+    expect(edges.cam_signal).toBeGreaterThanOrEqual(2);
+    expect(edges.crank_angle_deg).toBeGreaterThan(150);
+    expect(m.hub.output("crank_angle_deg")).toBeLessThan(720);
+  });
+});

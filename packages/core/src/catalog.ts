@@ -37,6 +37,10 @@ export function defineMs43Signals(hub: SignalHub): void {
   hub.define({ id: "engine_rpm", dir: "in", kind: "frequency", unit: "rpm", min: 0, max: 8000, initial: 0, desc: "Crankshaft speed driving the 60-2 wheel generator" });
   hub.define({ id: "cam_phase_deg", dir: "in", kind: "angle", unit: "°", min: 0, max: 720, initial: 258, desc: "Camshaft position: crank angle of the cam rising edge (tooth 43 = 258 deg for the stock 430069 sync set-up)" });
   A("vehicle_speed_kmh", "km/h", 0, 300, 0, "Vehicle speed");
+  // what the sensors present to the ECU (observation points for the scope)
+  hub.define({ id: "crank_signal", dir: "out", kind: "digital", initial: 0, desc: "Crank position sensor signal (60-2 wheel) as seen by the ECU", bound: true });
+  hub.define({ id: "cam_signal", dir: "out", kind: "digital", initial: 0, desc: "Camshaft position sensor signal as seen by the ECU", bound: true });
+  hub.define({ id: "crank_angle_deg", dir: "out", kind: "angle", unit: "°", min: 0, max: 720, initial: 0, desc: "Engine rotation angle over the 720 degree cycle (sampled at each crank tooth)", bound: true });
 
   // outputs
   for (let c = 1; c <= 6; c++) {

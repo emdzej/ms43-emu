@@ -1,7 +1,7 @@
 <script lang="ts">
   import { emu } from '../lib/emu.svelte';
 
-  const others = $derived(emu.defs.filter((d) => d.dir === 'out' && d.kind !== 'bytes' && !/^(inj_|ign_|pin\.)/.test(d.id)));
+  const others = $derived(emu.defs.filter((d) => d.dir === 'out' && d.kind !== 'bytes' && !/^(inj_|ign_|pin\.|crank_|cam_signal)/.test(d.id)));
   const lit = (id: string) => !!emu.snap[id];
 </script>
 

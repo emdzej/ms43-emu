@@ -1,10 +1,11 @@
 /// <reference lib="webworker" />
-import { Machine, Ms43Image, PATCHES, applyPatch, bindInputs } from '@ms43-emu/core';
+import { Machine, Ms43Image, PATCHES, applyPatch, bindInputs, extractCalibration } from '@ms43-emu/core';
 import type { FromWorker, OutEvent, ToWorker } from './protocol';
 
 const post = (m: FromWorker) => (self as unknown as Worker).postMessage(m);
 
 let machine: Machine | null = null;
+let inputs: { reload(): void } | null = null;
 let paused = false;
 let speed = 1;
 let wall0 = 0;
@@ -19,7 +20,7 @@ const resync = () => {
   virt0 = machine?.micros() ?? 0;
 };
 
-function load(image: ArrayBuffer, patch: boolean) {
+function load(image: ArrayBuffer, calibration: ArrayBuffer | undefined, patch: boolean) {
   let bytes: Uint8Array = new Uint8Array(image);
   let applied: string | null = null;
   if (patch) {
@@ -28,8 +29,10 @@ function load(image: ArrayBuffer, patch: boolean) {
     bytes = applyPatch(bytes, p);
     applied = p.title;
   }
-  const m = new Machine(new Ms43Image(bytes));
-  bindInputs(m);
+  const img = new Ms43Image(bytes);
+  if (calibration) img.loadCalibration(extractCalibration(new Uint8Array(calibration)));
+  const m = new Machine(img);
+  inputs = bindInputs(m);
   m.hub.set('terminal15', 1, 'ext');
   m.hub.set('cam_phase_deg', 258, 'ext');
   m.hub.onChange((e) => {
@@ -46,10 +49,18 @@ function load(image: ArrayBuffer, patch: boolean) {
 self.onmessage = (ev: MessageEvent<ToWorker>) => {
   const msg = ev.data;
   try {
-    if (msg.t === 'load') return load(msg.image, msg.patch);
+    if (msg.t === 'load') return load(msg.image, msg.calibration, msg.patch);
     const m = machine;
     if (!m) return;
     switch (msg.t) {
+      case 'calibration':
+        // flash is read live from the image, so the firmware sees the new calibration on its next read;
+        // a reset makes it re-initialise everything it cached in RAM from the calibration
+        m.image.loadCalibration(extractCalibration(new Uint8Array(msg.data)));
+        inputs?.reload();
+        if (msg.reset) { m.reset(); m.hub.set('terminal15', 1, 'ext'); timers = []; events = []; resync(); }
+        post({ t: 'calibration', reset: msg.reset });
+        break;
       case 'set': m.hub.set(msg.id, msg.value, 'ext'); break;
       case 'release': m.hub.release(msg.id); break;
       case 'start':

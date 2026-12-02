@@ -2,12 +2,16 @@ import type { SignalDef } from '@ms43-emu/core';
 import type { FromWorker, OutEvent, ToWorker } from './protocol';
 import EmuWorker from './worker?worker';
 
-/** Virtual time kept for the scope, in µs. */
-export const SCOPE_US = 400_000;
+/** Virtual time of event history kept for the scope, in µs (the widest window the scope offers is 400 ms). */
+export const SCOPE_KEEP_US = 600_000;
 
 class Emu {
   phase = $state<'off' | 'loading' | 'on'>('off');
   fileName = $state('');
+  calName = $state('');
+  calLoads = $state(0);
+  /** Scope window in µs. */
+  scopeUs = $state(400_000);
   patchApplied = $state<string | null>(null);
   error = $state<string | null>(null);
   defs = $state.raw<SignalDef[]>([]);
@@ -24,11 +28,12 @@ class Emu {
 
   private send(m: ToWorker) { this.worker?.postMessage(m); }
 
-  load(file: File, buf: ArrayBuffer, patch: boolean) {
+  load(file: File, buf: ArrayBuffer, patch: boolean, cal?: { name: string; buf: ArrayBuffer }) {
     this.stop();
     this.error = null;
     this.phase = 'loading';
     this.fileName = file.name;
+    this.calName = cal?.name ?? '';
     const w = (this.worker = new EmuWorker());
     w.onmessage = (ev: MessageEvent<FromWorker>) => {
       const m = ev.data;
@@ -36,13 +41,14 @@ class Emu {
       else if (m.t === 'frame') {
         this.snap = m.snap; this.vt = m.vt; this.ratio = m.ratio;
         if (m.events.length) this.events = [...this.events, ...m.events];
-        const cut = m.vt - SCOPE_US * 1.5;
+        const cut = m.vt - SCOPE_KEEP_US;
         if (this.events.length > 0 && this.events[0]!.t < cut) this.events = this.events.filter((e) => e.t >= cut);
       } else if (m.t === 'kline') this.rx(m.data);
+      else if (m.t === 'calibration') { this.calLoads++; if (m.reset) this.events = []; }
       else if (m.t === 'error') { this.error = m.message; if (this.phase === 'loading') this.phase = 'off'; }
     };
     w.onerror = (e) => { this.error = e.message || 'worker failed'; this.phase = 'off'; };
-    this.send({ t: 'load', image: buf, patch });
+    this.send({ t: 'load', image: buf, calibration: cal?.buf, patch });
   }
 
   private lastRx = 0;
@@ -62,6 +68,8 @@ class Emu {
     this.snap = {}; this.vt = 0; this.events = []; this.overridden = {}; this.klineLog = []; this.paused = false;
   }
 
+  /** Swap the calibration region while the ECU runs; `reset` additionally restarts the ECU. */
+  loadCalibration(name: string, buf: ArrayBuffer, reset: boolean) { this.calName = name; this.send({ t: 'calibration', data: buf, reset }); }
   set(id: string, value: number) { this.overridden[id] = true; this.send({ t: 'set', id, value }); }
   release(id: string) { delete this.overridden[id]; this.send({ t: 'release', id }); }
   start() { this.overridden['engine_rpm'] = true; this.send({ t: 'start' }); }

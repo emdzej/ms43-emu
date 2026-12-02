@@ -7,23 +7,51 @@
   import { theme } from './lib/theme.svelte';
 
   let patch = $state(false);
-  let dragging = $state(false);
   let local = $state<string | null>(null);
+  let base = $state<File | null>(null);
+  let cal = $state<File | null>(null);
+  let dragBase = $state(false);
+  let dragCal = $state(false);
+  let calReset = $state(true);
+  let calInput = $state<HTMLInputElement>();
 
-  async function open(file: File | undefined) {
+  const calOk = (f: File) => f.size === 0x10000 || f.size === 0x80000;
+  const calMsg = (f: File) => `${f.name} is ${f.size} bytes; a calibration is 65536 bytes (64 KB, the 0x70000 region) or a full 524288-byte image.`;
+
+  function pickBase(file: File | undefined) {
     local = null;
     if (!file) return;
     if (file.size !== 0x80000) { local = `${file.name} is ${file.size} bytes; an MS43 image is 524288 bytes (512 KB).`; return; }
-    emu.load(file, await file.arrayBuffer(), patch);
+    base = file;
+  }
+  function pickCal(file: File | undefined) {
+    local = null;
+    if (!file) return;
+    if (!calOk(file)) { local = calMsg(file); return; }
+    cal = file;
+  }
+  async function boot() {
+    if (!base) return;
+    const c = cal ? { name: cal.name, buf: await cal.arrayBuffer() } : undefined;
+    emu.load(base, await base.arrayBuffer(), patch, c);
+  }
+  /** Runtime calibration swap while the ECU runs. */
+  async function swapCal(file: File | undefined) {
+    local = null;
+    if (!file) return;
+    if (!calOk(file)) { local = calMsg(file); return; }
+    emu.loadCalibration(file.name, await file.arrayBuffer(), calReset);
+    if (calInput) calInput.value = '';
   }
   const secs = $derived((emu.vt / 1e6).toFixed(1));
   const rpm = $derived(Math.round(emu.snap['engine_rpm'] ?? 0));
+  const angle = $derived(Math.round(emu.snap['crank_angle_deg'] ?? 0));
 </script>
 
 <div class="mx-auto flex min-h-full max-w-7xl flex-col px-6 py-4">
   <header class="mb-4 flex items-center gap-4">
-    <h1 class="text-xl font-bold tracking-wider"><span class="text-accent">MS43</span>-EMU</h1>
-    <span class="text-xs text-faint">
+    <h1 class="whitespace-nowrap text-xl font-bold tracking-wider"><span class="text-accent">MS43</span>-EMU</h1>
+    <span class="hidden text-xs text-faint md:inline">
       <a href="https://github.com/emdzej/ms43-emu/releases" target="_blank" rel="noopener noreferrer" class="transition hover:text-foreground">{__APP_VERSION__}</a>
       · Siemens MS43 DME emulator ·
       <a href="https://ms43-wiki.emdzej.pl" target="_blank" rel="noopener noreferrer" class="underline transition hover:text-foreground" title="Memory map, DS2, fault codes, pinout and maps for the MS43">MS43 wiki</a>
@@ -38,7 +66,7 @@
       {theme.choice === 'system' ? '◐ auto' : theme.choice === 'light' ? '☀ light' : '☾ dark'}
     </button>
     {#if emu.phase === 'on'}
-      <span class="text-sm text-muted">{emu.fileName}{emu.patchApplied ? ' · patched in memory' : ''}</span>
+      <span class="min-w-0 max-w-[28rem] truncate text-sm text-muted" title="{emu.fileName}{emu.calName ? ` + cal ${emu.calName}` : ''}">{emu.fileName}{emu.calName ? ` + cal ${emu.calName}` : ''}{emu.patchApplied ? ' · patched in memory' : ''}</span>
       <button class="rounded px-3 py-1 text-sm text-muted hover:text-foreground" onclick={() => emu.stop()}>Close image</button>
     {/if}
   </header>
@@ -53,16 +81,31 @@
         512 KB image (developed against the stock 430069, E46 M54B25 EU4). Background on the firmware, DS2 and pinout:
         <a href="https://ms43-wiki.emdzej.pl" target="_blank" rel="noopener noreferrer" class="text-accent underline">the MS43 wiki</a>.
       </p>
-      <label
-        class="flex cursor-pointer flex-col items-center gap-2 rounded border-2 border-dashed px-6 py-10 text-sm transition {dragging ? 'border-accent text-foreground' : 'border-rule text-muted hover:border-accent'}"
-        ondragover={(e) => { e.preventDefault(); dragging = true; }}
-        ondragleave={() => (dragging = false)}
-        ondrop={(e) => { e.preventDefault(); dragging = false; void open(e.dataTransfer?.files[0]); }}
-      >
-        <span class="text-foreground">{emu.phase === 'loading' ? 'Booting…' : 'Open an MS43 image (.bin)'}</span>
-        <span class="text-xs text-faint">click or drop a file</span>
-        <input type="file" accept=".bin" class="sr-only" disabled={emu.phase === 'loading'} onchange={(e) => void open(e.currentTarget.files?.[0])} />
-      </label>
+      <div class="grid gap-3 sm:grid-cols-2">
+        <label
+          class="flex cursor-pointer flex-col items-center gap-1 rounded border-2 border-dashed px-4 py-8 text-center text-sm transition {dragBase ? 'border-accent text-foreground' : base ? 'border-accent/60 text-foreground' : 'border-rule text-muted hover:border-accent'}"
+          ondragover={(e) => { e.preventDefault(); dragBase = true; }}
+          ondragleave={() => (dragBase = false)}
+          ondrop={(e) => { e.preventDefault(); dragBase = false; pickBase(e.dataTransfer?.files[0]); }}
+        >
+          <span class="text-xs uppercase tracking-wider text-faint">Base image</span>
+          <span class="break-all text-foreground">{base ? base.name : 'Open an MS43 image (.bin)'}</span>
+          <span class="text-xs text-faint">full 512 KB, click or drop</span>
+          <input type="file" accept=".bin" class="sr-only" disabled={emu.phase === 'loading'} onchange={(e) => pickBase(e.currentTarget.files?.[0])} />
+        </label>
+        <label
+          class="flex cursor-pointer flex-col items-center gap-1 rounded border-2 border-dashed px-4 py-8 text-center text-sm transition {dragCal ? 'border-accent text-foreground' : cal ? 'border-accent/60 text-foreground' : 'border-rule text-muted hover:border-accent'}"
+          ondragover={(e) => { e.preventDefault(); dragCal = true; }}
+          ondragleave={() => (dragCal = false)}
+          ondrop={(e) => { e.preventDefault(); dragCal = false; pickCal(e.dataTransfer?.files[0]); }}
+        >
+          <span class="text-xs uppercase tracking-wider text-faint">Calibration (optional)</span>
+          <span class="break-all text-foreground">{cal ? cal.name : 'Use a different calibration'}</span>
+          <span class="text-xs text-faint">64 KB cal region, or a full image whose cal is taken</span>
+          <input type="file" accept=".bin" class="sr-only" disabled={emu.phase === 'loading'} onchange={(e) => pickCal(e.currentTarget.files?.[0])} />
+        </label>
+      </div>
+      {#if cal}<button class="text-xs text-faint underline hover:text-foreground" onclick={() => (cal = null)}>clear calibration (use the one inside the base image)</button>{/if}
       <label class="flex items-start gap-2 text-sm">
         <input type="checkbox" bind:checked={patch} class="mt-1 accent-accent" />
         <span>
@@ -70,6 +113,7 @@
           <span class="block text-xs text-faint">Needed to make the engine run on the bench: without the EWS the firmware keeps injection and ignition off. Applied to the in-memory copy only, checksums fixed; your file is untouched. Stock 430069 only.</span>
         </span>
       </label>
+      <button class="rounded bg-accent px-4 py-1.5 text-sm font-semibold text-on-accent disabled:opacity-40" disabled={!base || emu.phase === 'loading'} onclick={() => void boot()}>{emu.phase === 'loading' ? 'Booting…' : 'Boot ECU'}</button>
       {#if local}<p class="text-sm text-m-red">{local}</p>{/if}
     </section>
   {:else}
@@ -84,7 +128,12 @@
         </select>
       </label>
       <span class="grow"></span>
-      <span class="tabular-nums text-muted">{rpm} rpm · t = {secs} s · {emu.ratio.toFixed(2)}× real time</span>
+      <label class="flex cursor-pointer items-center gap-1 rounded bg-elevated px-3 py-1 hover:text-accent" title="Replace the calibration region while the ECU runs. Sensor curves are re-read immediately.">
+        Load calibration…
+        <input bind:this={calInput} type="file" accept=".bin" class="sr-only" onchange={(e) => void swapCal(e.currentTarget.files?.[0])} />
+      </label>
+      <label class="flex items-center gap-1 text-xs text-muted" title="The firmware caches many calibration values in RAM at start-up; restart to make it re-read them all."><input type="checkbox" bind:checked={calReset} class="accent-accent" />restart ECU</label>
+      <span class="tabular-nums text-muted">{rpm} rpm · {angle}° · t = {secs} s · {emu.ratio.toFixed(2)}× real time</span>
     </div>
 
     <div class="grid gap-6 lg:grid-cols-[minmax(0,26rem)_minmax(0,1fr)]">
@@ -98,7 +147,7 @@
           <Outputs />
         </section>
         <section>
-          <h2 class="mb-2 text-sm font-semibold uppercase tracking-wider text-muted">Scope <span class="font-normal normal-case text-faint">last 400 ms of virtual time</span></h2>
+          <h2 class="mb-2 text-sm font-semibold uppercase tracking-wider text-muted">Scope <span class="font-normal normal-case text-faint">virtual time</span></h2>
           <Scope />
         </section>
         <section>
