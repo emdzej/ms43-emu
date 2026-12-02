@@ -9,7 +9,9 @@ export type ToWorker =
   | { t: 'kline'; data: Uint8Array }
   | { t: 'pause'; paused: boolean }
   | { t: 'speed'; speed: number }
-  | { t: 'reset' };
+  | { t: 'reset' }
+  | { t: 'connect'; url: string }
+  | { t: 'disconnect' };
 
 export interface OutEvent { t: number; id: string; v: number }
 
@@ -18,4 +20,5 @@ export type FromWorker =
   | { t: 'frame'; vt: number; ratio: number; snap: Record<string, number>; events: OutEvent[] }
   | { t: 'kline'; data: Uint8Array }
   | { t: 'calibration'; reset: boolean }
+  | { t: 'link'; state: 'connecting' | 'open' | 'closed'; url: string; note?: string }
   | { t: 'error'; message: string };

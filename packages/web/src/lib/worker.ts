@@ -1,5 +1,5 @@
 /// <reference lib="webworker" />
-import { Machine, Ms43Image, PATCHES, applyPatch, bindInputs, extractCalibration } from '@ms43-emu/core';
+import { Machine, Ms43Image, PATCHES, applyPatch, bindInputs, extractCalibration, HubSession } from '@ms43-emu/core';
 import type { FromWorker, OutEvent, ToWorker } from './protocol';
 
 const post = (m: FromWorker) => (self as unknown as Worker).postMessage(m);
@@ -14,6 +14,53 @@ let events: OutEvent[] = [];
 let timers: { at: number; fn: () => void }[] = [];
 let lastFrame = 0;
 let lastRatio = 1;
+let ws: WebSocket | null = null;
+let session: HubSession | null = null;
+
+function doReset(m: Machine) {
+  m.reset(); m.hub.set('terminal15', 1, 'ext'); timers = []; events = []; resync();
+}
+
+/**
+ * Bridge to an external program: the page opens the connection, but speaks the *server* side of the
+ * WebSocket protocol (it holds the ECU), so the peer sees `hello` first and then sends set/subscribe/kline.
+ */
+function connect(url: string) {
+  const m = machine;
+  if (!m) return;
+  disconnect();
+  post({ t: 'link', state: 'connecting', url });
+  let sock: WebSocket;
+  try { sock = new WebSocket(url); } catch (e) { post({ t: 'link', state: 'closed', url, note: (e as Error).message }); return; }
+  ws = sock;
+  sock.onopen = () => {
+    session = new HubSession(m.hub, {
+      pause: () => { paused = true; },
+      resume: () => { paused = false; resync(); },
+      reset: () => doReset(m),
+      isRunning: () => !paused,
+      now: () => m.micros(),
+    }, (msg) => { if (sock.readyState === WebSocket.OPEN) sock.send(JSON.stringify(msg)); });
+    post({ t: 'link', state: 'open', url });
+  };
+  sock.onmessage = (ev) => { if (typeof ev.data === 'string') session?.handle(ev.data); };
+  let failed = false;
+  sock.onerror = () => { failed = true; };
+  sock.onclose = () => {
+    if (ws !== sock) return; // closed on purpose
+    session?.close(); session = null; ws = null;
+    post({ t: 'link', state: 'closed', url, note: failed ? 'connection failed (is the peer listening, and is the URL ws:// or wss://?)' : 'closed by peer' });
+  };
+}
+
+function disconnect() {
+  const s = ws;
+  ws = null;
+  session?.close(); session = null;
+  s?.close();
+}
+
+setInterval(() => session?.flush(performance.now()), 10);
 
 const resync = () => {
   wall0 = performance.now();
@@ -39,6 +86,7 @@ function load(image: ArrayBuffer, calibration: ArrayBuffer | undefined, patch: b
     if (m.hub.def(e.id)?.dir === 'out' && events.length < 8000) events.push({ t: e.t, id: e.id, v: e.value });
   });
   m.hub.onBytes('kline_tx', (d) => post({ t: 'kline', data: d }));
+  disconnect();
   machine = m;
   timers = [];
   events = [];
@@ -58,7 +106,7 @@ self.onmessage = (ev: MessageEvent<ToWorker>) => {
         // a reset makes it re-initialise everything it cached in RAM from the calibration
         m.image.loadCalibration(extractCalibration(new Uint8Array(msg.data)));
         inputs?.reload();
-        if (msg.reset) { m.reset(); m.hub.set('terminal15', 1, 'ext'); timers = []; events = []; resync(); }
+        if (msg.reset) doReset(m);
         post({ t: 'calibration', reset: msg.reset });
         break;
       case 'set': m.hub.set(msg.id, msg.value, 'ext'); break;
@@ -71,7 +119,9 @@ self.onmessage = (ev: MessageEvent<ToWorker>) => {
       case 'kline': m.hub.sendBytes('kline_rx', msg.data); break;
       case 'pause': paused = msg.paused; if (!paused) resync(); break;
       case 'speed': speed = msg.speed; resync(); break;
-      case 'reset': m.reset(); m.hub.set('terminal15', 1, 'ext'); timers = []; events = []; resync(); break;
+      case 'reset': doReset(m); break;
+      case 'connect': connect(msg.url); break;
+      case 'disconnect': disconnect(); break;
     }
   } catch (e) {
     post({ t: 'error', message: (e as Error).message });

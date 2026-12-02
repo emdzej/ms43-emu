@@ -9,6 +9,7 @@ class Emu {
   phase = $state<'off' | 'loading' | 'on'>('off');
   fileName = $state('');
   calName = $state('');
+  link = $state<{ state: 'off' | 'connecting' | 'open' | 'closed'; url: string; note?: string }>({ state: 'off', url: '' });
   calLoads = $state(0);
   /** Scope window in µs. */
   scopeUs = $state(400_000);
@@ -44,6 +45,7 @@ class Emu {
         const cut = m.vt - SCOPE_KEEP_US;
         if (this.events.length > 0 && this.events[0]!.t < cut) this.events = this.events.filter((e) => e.t >= cut);
       } else if (m.t === 'kline') this.rx(m.data);
+      else if (m.t === 'link') this.link = { state: m.state, url: m.url, note: m.note };
       else if (m.t === 'calibration') { this.calLoads++; if (m.reset) this.events = []; }
       else if (m.t === 'error') { this.error = m.message; if (this.phase === 'loading') this.phase = 'off'; }
     };
@@ -65,11 +67,13 @@ class Emu {
     this.worker?.terminate();
     this.worker = null;
     this.phase = 'off';
-    this.snap = {}; this.vt = 0; this.events = []; this.overridden = {}; this.klineLog = []; this.paused = false;
+    this.snap = {}; this.vt = 0; this.events = []; this.overridden = {}; this.klineLog = []; this.link = { state: 'off', url: '' }; this.paused = false;
   }
 
   /** Swap the calibration region while the ECU runs; `reset` additionally restarts the ECU. */
   loadCalibration(name: string, buf: ArrayBuffer, reset: boolean) { this.calName = name; this.send({ t: 'calibration', data: buf, reset }); }
+  connect(url: string) { this.send({ t: 'connect', url }); }
+  disconnect() { this.send({ t: 'disconnect' }); this.link = { state: 'off', url: '' }; }
   set(id: string, value: number) { this.overridden[id] = true; this.send({ t: 'set', id, value }); }
   release(id: string) { delete this.overridden[id]; this.send({ t: 'release', id }); }
   start() { this.overridden['engine_rpm'] = true; this.send({ t: 'start' }); }

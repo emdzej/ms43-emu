@@ -110,6 +110,33 @@ ws.on("message", (d) => {
 });
 ```
 
+### Connect from the browser
+
+The web UI can also stream its ECU to your own program: **Connect** panel, enter a URL, press Connect.
+The roles are inverted compared with `serve`: your program runs the WebSocket **server**, the page
+connects to it and then behaves as the ECU side of the same protocol (it sends `hello`, `update`/`events`
+and `kline`, and obeys `set`, `release`, `subscribe`, `kline` and `control`). Minimal peer:
+
+```js
+import { WebSocketServer } from "ws";
+new WebSocketServer({ port: 9000 }).on("connection", (ws) => {
+  const send = (m) => ws.send(JSON.stringify(m));
+  ws.on("message", (raw) => {
+    const m = JSON.parse(raw);
+    if (m.type === "hello") {                      // every signal, units, ranges, current values
+      send({ type: "subscribe", ids: ["inj_1", "ign_1"], events: true });
+      send({ type: "set", id: "engine_rpm", value: 800 });
+      send({ type: "kline", data: "12040016" });   // DS2 IDENT
+    } else if (m.type === "events") console.log(m.events);
+    else if (m.type === "kline") console.log("DS2 reply", m.data);
+  });
+});
+```
+
+The page is served over https, so browsers only allow `ws://` to `localhost` (Safari may block even that);
+any other host needs `wss://`. Drive the ECU from a script, a bench rig or a test harness this way
+without running the CLI. Values you `set` show up in the UI as well.
+
 ### Library
 
 ```ts

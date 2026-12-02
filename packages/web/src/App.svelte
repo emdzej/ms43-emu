@@ -4,6 +4,7 @@
   import Outputs from './components/Outputs.svelte';
   import Scope from './components/Scope.svelte';
   import Kline from './components/Kline.svelte';
+  import Connect from './components/Connect.svelte';
   import { theme } from './lib/theme.svelte';
 
   let patch = $state(false);
@@ -149,6 +150,10 @@
         <section>
           <h2 class="mb-2 text-sm font-semibold uppercase tracking-wider text-muted">Scope <span class="font-normal normal-case text-faint">virtual time</span></h2>
           <Scope />
+        </section>
+        <section>
+          <h2 class="mb-2 text-sm font-semibold uppercase tracking-wider text-muted">Connect <span class="font-normal normal-case text-faint">external inputs / outputs over WebSocket</span></h2>
+          <Connect />
         </section>
         <section>
           <h2 class="mb-2 text-sm font-semibold uppercase tracking-wider text-muted">K-line (DS2)</h2>
