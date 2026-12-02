@@ -124,7 +124,7 @@
       <button class="rounded bg-elevated px-3 py-1 hover:text-accent" onclick={() => emu.reset()} title="Power-on reset of the ECU">Reset ECU</button>
       <label class="flex items-center gap-2 text-muted">speed
         <select class="rounded border border-divider bg-surface px-1 py-0.5" onchange={(e) => emu.speed(Number(e.currentTarget.value))}>
-          <option value="1">1×</option><option value="0.5">0.5×</option><option value="0.25">0.25×</option><option value="2">2×</option>
+          <option value="1">1×</option><option value="0.5">0.5×</option><option value="0.25">0.25×</option><option value="0.1">0.1×</option><option value="2">2×</option>
         </select>
       </label>
       <span class="grow"></span>
