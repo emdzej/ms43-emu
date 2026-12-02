@@ -1,5 +1,6 @@
 /// <reference lib="webworker" />
 import { Machine, Ms43Image, PATCHES, applyPatch, bindInputs, extractCalibration, HubSession } from '@ms43-emu/core';
+import { formatScript, parseScript, type ScriptRow } from './script';
 import type { FromWorker, OutEvent, ToWorker } from './protocol';
 
 const post = (m: FromWorker) => (self as unknown as Worker).postMessage(m);
@@ -14,10 +15,24 @@ let events: OutEvent[] = [];
 let timers: { at: number; fn: () => void }[] = [];
 let lastFrame = 0;
 let lastRatio = 1;
+let script: { rows: ScriptRow[]; i: number; t0: number; loop: boolean } | null = null;
+let rec: { t0: number; initial: Record<string, number>; changes: { t: number; id: string; v: number }[] } | null = null;
 let ws: WebSocket | null = null;
 let session: HubSession | null = null;
 
+/** Apply every script row that is due; at the end either restart (loop) or finish. */
+function stepScript(m: Machine) {
+  const sc = script!;
+  const rel = (m.micros() - sc.t0) / 1e6;
+  while (sc.i < sc.rows.length && sc.rows[sc.i]!.t <= rel) {
+    for (const [id, v] of sc.rows[sc.i]!.set) m.hub.set(id, v, 'ext');
+    sc.i++;
+  }
+  if (sc.i >= sc.rows.length) { if (sc.loop && sc.rows.length) { sc.i = 0; sc.t0 = m.micros(); } else script = null; }
+}
+
 function doReset(m: Machine) {
+  script = null; rec = null;
   m.reset(); m.hub.set('terminal15', 1, 'ext'); timers = []; events = []; resync();
 }
 
@@ -85,8 +100,12 @@ function load(image: ArrayBuffer, calibration: ArrayBuffer | undefined, patch: b
   m.hub.onChange((e) => {
     if (m.hub.def(e.id)?.dir === 'out' && events.length < 8000) events.push({ t: e.t, id: e.id, v: e.value });
   });
+  m.hub.onChange((e) => {
+    if (rec && m.hub.def(e.id)?.dir === 'in' && m.hub.def(e.id)?.kind !== 'bytes') rec.changes.push({ t: (e.t - rec.t0) / 1e6, id: e.id, v: e.value });
+  });
   m.hub.onBytes('kline_tx', (d) => post({ t: 'kline', data: d }));
   disconnect();
+  script = null; rec = null;
   machine = m;
   timers = [];
   events = [];
@@ -120,6 +139,21 @@ self.onmessage = (ev: MessageEvent<ToWorker>) => {
       case 'pause': paused = msg.paused; if (!paused) resync(); break;
       case 'speed': speed = msg.speed; resync(); break;
       case 'reset': doReset(m); break;
+      case 'script': {
+        const rows = parseScript(msg.csv, m.hub.list());
+        script = { rows, i: 0, t0: m.micros(), loop: msg.loop };
+        break;
+      }
+      case 'scriptStop': script = null; break;
+      case 'record': {
+        const cols = m.hub.list().filter((d) => d.dir === 'in' && d.kind !== 'bytes').map((d) => d.id);
+        if (msg.on) rec = { t0: m.micros(), initial: Object.fromEntries(cols.map((id) => [id, m.hub.value(id)])), changes: [] };
+        else if (rec) {
+          post({ t: 'recorded', csv: formatScript(cols, rec.initial, rec.changes), rows: rec.changes.length });
+          rec = null;
+        }
+        break;
+      }
       case 'connect': connect(msg.url); break;
       case 'disconnect': disconnect(); break;
     }
@@ -139,6 +173,7 @@ setInterval(() => {
     const vStart = m.micros();
     while (m.micros() < target && performance.now() - tickStart < 12) {
       m.runFor(1000);
+      if (script) stepScript(m);
       for (let i = timers.length - 1; i >= 0; i--) if (m.micros() >= timers[i]!.at) timers.splice(i, 1)[0]!.fn();
     }
     if (target - m.micros() > 250_000) resync(); // fell behind: don't try to catch up
@@ -147,7 +182,7 @@ setInterval(() => {
     const now = performance.now();
     if (now - lastFrame >= 33) {
       lastFrame = now;
-      post({ t: 'frame', vt: m.micros(), ratio: lastRatio, snap: m.hub.snapshot(), events });
+      post({ t: 'frame', vt: m.micros(), ratio: lastRatio, snap: m.hub.snapshot(), events, script: script ? { pos: (m.micros() - script.t0) / 1e6, total: script.rows[script.rows.length - 1]?.t ?? 0 } : null, recording: rec ? rec.changes.length : null });
       events = [];
     }
   } catch (e) {

@@ -5,6 +5,8 @@
   import Scope from './components/Scope.svelte';
   import Kline from './components/Kline.svelte';
   import Connect from './components/Connect.svelte';
+  import Script from './components/Script.svelte';
+  import Serial from './components/Serial.svelte';
   import { theme } from './lib/theme.svelte';
 
   let patch = $state(false);
@@ -154,6 +156,10 @@
         <section>
           <h2 class="mb-2 text-sm font-semibold uppercase tracking-wider text-muted">Connect <span class="font-normal normal-case text-faint">external inputs / outputs over WebSocket</span></h2>
           <Connect />
+          <h3 class="mb-1 mt-4 text-xs font-semibold uppercase tracking-wider text-muted">Serial K-line <span class="font-normal normal-case text-faint">real DS2 tester</span></h3>
+          <Serial />
+          <h3 class="mb-1 mt-4 text-xs font-semibold uppercase tracking-wider text-muted">Input script <span class="font-normal normal-case text-faint">replay / record</span></h3>
+          <Script />
         </section>
         <section>
           <h2 class="mb-2 text-sm font-semibold uppercase tracking-wider text-muted">K-line (DS2)</h2>

@@ -137,6 +137,33 @@ The page is served over https, so browsers only allow `ws://` to `localhost` (Sa
 any other host needs `wss://`. Drive the ECU from a script, a bench rig or a test harness this way
 without running the CLI. Values you `set` show up in the UI as well.
 
+### Real DS2 tester over a serial adapter
+
+**Serial K-line** in the Connect section uses Web Serial (Chrome/Edge on desktop) to bridge a USB serial or
+K-line adapter to the emulated ECU: 9600 baud, 8E1. Bytes from the adapter go to the ECU's K-line input,
+the ECU's replies are written back, frames pass through untouched (your tool supplies its own checksum).
+A real K-line is one wire, so the tester normally hears its own bytes; if your adapter does not echo,
+tick "echo requests back". Everything also appears in the K-line console. Tested against a mocked port;
+not yet with a physical adapter and tester.
+
+### Scripted inputs: replay and record
+
+**Input script** plays a CSV against the ECU's own clock, so runs are repeatable at any emulation speed:
+
+```csv
+# t = seconds of ECU time since Play; empty cell = leave the input unchanged
+t,terminal15,engine_rpm,coolant_temp_c,throttle_pct
+0,1,250,20,0
+1.5,,800,,
+6,,,,15
+8,,,,0
+10,,,90,
+```
+
+Columns are any input signal ids (see the table above); `loop` restarts the script when it ends.
+**Record inputs** captures every input change (sliders, WebSocket `set`, scripts) with its ECU time
+and downloads it in the same format: one row with all inputs at t=0, then one row per change.
+
 ### Library
 
 ```ts
