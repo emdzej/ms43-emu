@@ -33,7 +33,7 @@ jobs:
       - run: pnpm build
       - run: pnpm test
       # GitHub Pages needs the CNAME at the site root to bind the custom domain.
-      - run: echo "ms43-emu.emdzej.pl" > packages/web/dist/CNAME
+      - run: echo "ms43-emu.bimmerz.app" > packages/web/dist/CNAME
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

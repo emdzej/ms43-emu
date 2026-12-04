@@ -57,7 +57,7 @@
     <span class="hidden text-xs text-faint md:inline">
       <a href="https://github.com/emdzej/ms43-emu/releases" target="_blank" rel="noopener noreferrer" class="transition hover:text-foreground">{__APP_VERSION__}</a>
       · Siemens MS43 DME emulator ·
-      <a href="https://ms43-wiki.emdzej.pl" target="_blank" rel="noopener noreferrer" class="underline transition hover:text-foreground" title="Memory map, DS2, fault codes, pinout and maps for the MS43">MS43 wiki</a>
+      <a href="https://ms43-wiki.bimmerz.app" target="_blank" rel="noopener noreferrer" class="underline transition hover:text-foreground" title="Memory map, DS2, fault codes, pinout and maps for the MS43">MS43 wiki</a>
     </span>
     <a href="https://github.com/emdzej/ms43-emu" target="_blank" rel="noopener noreferrer" class="text-faint transition hover:text-foreground" title="ms43-emu on GitHub" aria-label="ms43-emu on GitHub">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="16" height="16" fill="currentColor" aria-hidden="true">
@@ -82,7 +82,7 @@
         Runs a Siemens MS43 firmware image on an emulated C167 in your browser, with simulated sensors and observable
         injector and ignition outputs. The image is read locally and never uploaded. No firmware is bundled: open your own
         512 KB image (developed against the stock 430069, E46 M54B25 EU4). Background on the firmware, DS2 and pinout:
-        <a href="https://ms43-wiki.emdzej.pl" target="_blank" rel="noopener noreferrer" class="text-accent underline">the MS43 wiki</a>.
+        <a href="https://ms43-wiki.bimmerz.app" target="_blank" rel="noopener noreferrer" class="text-accent underline">the MS43 wiki</a>.
       </p>
       <div class="grid gap-3 sm:grid-cols-2">
         <label
