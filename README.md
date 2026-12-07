@@ -184,4 +184,12 @@ and `serve` both do it). Calibration swap at runtime: `m.image.loadCalibration(b
 
 ## License
 
-MIT, see [LICENSE](LICENSE). No firmware is included or licensed by this project.
+MS43-EMU is dual-licensed:
+
+- **[GNU AGPL-3.0](LICENSE)**, free. Use, change and share it, commercially too, as long as anyone who gets a modified
+  version, or uses it over a network, can get its full source under the AGPL. Keep the attribution in
+  [NOTICE.md](NOTICE.md): "Based on MS43-EMU by Michał Jaskólski (https://emdzej.pl)".
+- **A commercial licence** for closed-source products and services: see [COMMERCIAL.md](COMMERCIAL.md).
+
+Contributions are accepted under the terms in [CONTRIBUTING.md](CONTRIBUTING.md). No firmware is included or licensed
+by this project.

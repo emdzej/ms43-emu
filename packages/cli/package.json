@@ -1,6 +1,7 @@
 {
   "name": "@ms43-emu/cli",
   "version": "0.0.0",
+  "license": "AGPL-3.0-only",
   "type": "module",
   "scripts": {
     "start": "node --import tsx src/main.ts",

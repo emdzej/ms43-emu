@@ -1,6 +1,7 @@
 {
   "name": "@ms43-emu/web",
   "version": "0.1.0",
+  "license": "AGPL-3.0-only",
   "description": "Browser app for ms43-emu: run an MS43 firmware image on the emulated C167 with simulated sensors and observable outputs. Runs fully local; the image never leaves the browser.",
   "private": true,
   "type": "module",
